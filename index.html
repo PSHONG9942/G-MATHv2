@@ -58,6 +58,75 @@
             gap: 15px;
         }
 
+        /* 剩余牌数提示框样式 */
+        #remaining-info {
+            font-size: 0.9rem;
+            color: #ccc;
+            cursor: help; /* 鼠标变成问号，提示可交互 */
+            position: relative;
+            padding: 5px 0;
+        }
+
+        #remaining-tooltip {
+            display: none; /* 默认隐藏 */
+            position: absolute;
+            top: 100%;
+            right: 0;
+            width: 340px; /* 加宽容器以适应更大的牌 */
+            background: rgba(30, 30, 50, 0.95);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            padding: 12px;
+            z-index: 1000;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            flex-wrap: wrap;
+            gap: 6px; /* 增加间距 */
+            justify-content: flex-start;
+            margin-top: 5px;
+            backdrop-filter: blur(5px);
+        }
+
+        /* 鼠标悬停时显示 */
+        #remaining-info:hover #remaining-tooltip {
+            display: flex;
+        }
+        
+        /* 移动端点击也能显示 (通过active模拟) */
+        #remaining-info:active #remaining-tooltip {
+            display: flex;
+        }
+
+        /* 小箭头 */
+        #remaining-tooltip::after {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            right: 20px;
+            border-width: 6px;
+            border-style: solid;
+            border-color: transparent transparent rgba(30, 30, 50, 0.95) transparent;
+        }
+
+        /* Tooltip里的微型牌 - 已放大 */
+        .tiny-tile {
+            width: 34px;
+            height: 34px;
+            background: #fdf5e6;
+            color: #333;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 4px;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        /* 运算符号稍微改个色以区分 */
+        .tiny-tile.op {
+            background: #e3f2fd;
+            color: #0d47a1;
+        }
+
         /* === 主布局容器 === */
         .main-wrapper {
             flex: 1;
@@ -457,8 +526,10 @@
 
     <header>
         <h1>G-MATH 🧮 <span class="mobile-score" id="mobile-score-display"></span></h1>
-        <div style="font-size: 0.9rem; color: #ccc;">
+        <!-- 修改：增加id，包裹剩余数显示，添加 tooltip 容器 -->
+        <div id="remaining-info">
             剩余: <span id="tiles-left-header" style="font-weight:bold; color:white;">0</span>
+            <div id="remaining-tooltip"></div>
         </div>
     </header>
 
@@ -1217,10 +1288,23 @@ class Game {
             const div = document.createElement('div');
             div.className = `player-score ${i === this.currentPlayerIndex ? 'active' : ''} ${!p.active ? 'eliminated' : ''}`;
             
-            // 构建迷你手牌 HTML
+            // 构建迷你手牌 HTML - 渲染真实的手牌内容
             let rackHtml = '<div class="mini-rack">';
-            p.rack.forEach(t => {
-                rackHtml += `<span class="mini-tile">${t.char}</span>`;
+            
+            // 自动排序手牌，数字在前，符号在后，方便查看
+            const sortedRack = [...p.rack].sort((a, b) => {
+                 const isNumA = /^[0-9]$/.test(a.char);
+                 const isNumB = /^[0-9]$/.test(b.char);
+                 if(isNumA && !isNumB) return -1;
+                 if(!isNumA && isNumB) return 1;
+                 return a.char.localeCompare(b.char);
+            });
+
+            sortedRack.forEach(t => {
+                // 给符号添加特殊样式区分
+                const isOp = !/^[0-9]$/.test(t.char);
+                const opClass = isOp ? 'op' : '';
+                rackHtml += `<span class="mini-tile ${opClass}">${t.char}</span>`;
             });
             rackHtml += '</div>';
 
@@ -1230,6 +1314,24 @@ class Game {
         const cp = this.players[this.currentPlayerIndex];
         document.getElementById('mobile-score-display').innerText = `${cp.name}: ${cp.score}分`;
         document.getElementById('tiles-left-header').innerText = `${this.numberBag.length + this.operatorBag.length} (数:${this.numberBag.length} | 符:${this.operatorBag.length})`;
+        
+        // 更新剩余牌数Tooltip的内容
+        const allRemaining = [...this.numberBag, ...this.operatorBag].sort((a, b) => {
+             const isNumA = /^[0-9]$/.test(a.char);
+             const isNumB = /^[0-9]$/.test(b.char);
+             if(isNumA && !isNumB) return -1;
+             if(!isNumA && isNumB) return 1;
+             return a.char.localeCompare(b.char);
+        });
+        
+        let tooltipHtml = '';
+        allRemaining.forEach(t => {
+            const isOp = !/^[0-9]$/.test(t.char);
+            const opClass = isOp ? 'op' : '';
+            tooltipHtml += `<span class="tiny-tile ${opClass}">${t.char}</span>`;
+        });
+        document.getElementById('remaining-tooltip').innerHTML = tooltipHtml;
+
         this.renderRack();
     }
 
